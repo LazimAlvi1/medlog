@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Medicine Log</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Med Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#E8EBEF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E131A" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>
+(function(){try{var t=localStorage.getItem('theme')||'system',h=new Date().getHours(),d=t==='dark'||(t==='evening'&&(h>=18||h<6));
+if(t==='light'||t==='dark'||t==='evening')document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();
+</script>
+<style>
+:root{
+  --bg:#E8EBEF;--surface:#FFFFFF;--ink:#141C26;--on-ink:#FFFFFF;--mut:#5C6877;--line:#D6DBE2;
+  --m:#F2A81D;--a:#2EA3E8;--n:#6A5AE0;--nil:#1F4FD8;--danger:#B42318;--day:#D32F2F;--fri:#0B8F4D;
+  --m-bg:#FFF2CF;--a-bg:#DDF0FD;--n-bg:#E7E3FB;--warn:#FFEDB8;
+  --nav:rgba(255,255,255,.84);
+  --foil-a:#FFFFFF;--foil-b:#E6EAEF;--foil-c:#C9D0D9;--perf:rgba(20,28,38,.16);
+  --well-a:#FFFFFF;--well-b:#D5DBE3;--well-sh:rgba(20,28,38,.22);--lip:rgba(255,255,255,.95);
+  --font:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){
+  --bg:#0E131A;--surface:#171E27;--ink:#EDF1F6;--on-ink:#0E131A;--mut:#9AA6B6;--line:#2A3441;
+  --m:#F5B93C;--a:#5BBBF2;--n:#9184F2;--nil:#7FA4FF;--danger:#FF8F85;--day:#FF7A70;--fri:#3FE08F;
+  --m-bg:#2E2713;--a-bg:#12293A;--n-bg:#231F40;--warn:#3A3012;
+  --nav:rgba(23,30,39,.86);
+  --foil-a:#323D4B;--foil-b:#222B36;--foil-c:#171E27;--perf:rgba(255,255,255,.14);
+  --well-a:#3B4757;--well-b:#1A222C;--well-sh:rgba(0,0,0,.55);--lip:rgba(255,255,255,.07);
+}}
+:root[data-theme="dark"]{
+  --bg:#0E131A;--surface:#171E27;--ink:#EDF1F6;--on-ink:#0E131A;--mut:#9AA6B6;--line:#2A3441;
+  --m:#F5B93C;--a:#5BBBF2;--n:#9184F2;--nil:#7FA4FF;--danger:#FF8F85;--day:#FF7A70;--fri:#3FE08F;
+  --m-bg:#2E2713;--a-bg:#12293A;--n-bg:#231F40;--warn:#3A3012;
+  --nav:rgba(23,30,39,.86);
+  --foil-a:#323D4B;--foil-b:#222B36;--foil-c:#171E27;--perf:rgba(255,255,255,.14);
+  --well-a:#3B4757;--well-b:#1A222C;--well-sh:rgba(0,0,0,.55);--lip:rgba(255,255,255,.07);
+color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:var(--surface);border-radius:18px}
+.seg button{border:0;background:transparent;color:var(--mut);font-weight:700;font-size:14px;padding:11px 2px;border-radius:14px;transition:background .25s,color .25s}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--on-ink)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);padding-bottom:calc(92px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--n);outline-offset:2px}
+button{font-family:inherit}
+header{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 18px 2px;max-width:640px;margin:0 auto}
+.logo{width:34px;height:34px;border-radius:10px;flex:none;display:block}
+h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
+#who{margin-left:auto;font-size:14px;font-weight:700;padding:7px 12px;border-radius:999px;background:var(--surface);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#who:empty{display:none}
+main{padding:10px 18px 20px;max-width:640px;margin:0 auto}
+.err{background:#fde2e2;color:#7a1212;padding:10px 14px;border-radius:14px;margin:8px 18px}
+
+/* page transitions: only after the person has tapped a tab */
+@keyframes inFwd{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes inBack{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+body[data-dir] main>section:not([hidden]){animation:inFwd .28s cubic-bezier(.22,.8,.3,1) both}
+body[data-dir="back"] main>section:not([hidden]){animation-name:inBack}
+
+/* Today */
+.greet{margin:14px 0 4px;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.dateline{display:flex;align-items:center;gap:10px;color:var(--mut);font-weight:600;margin-bottom:18px}
+.daychip{font-size:13px;font-weight:800;padding:3px 11px;border-radius:999px;background:var(--ink);color:var(--on-ink)}
+.strip{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:20px 12px 16px;border-radius:32px;
+  background:linear-gradient(160deg,var(--foil-a) 0%,var(--foil-b) 48%,var(--foil-c) 100%);
+  box-shadow:inset 0 1.5px 0 var(--lip),inset 0 -1.5px 0 rgba(0,0,0,.06),0 14px 26px -16px rgba(20,28,38,.45)}
+.cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0;border:0;background:none;color:var(--ink);cursor:pointer}
+.cell+.cell::before{content:"";position:absolute;left:-3px;top:4px;bottom:4px;border-left:2px dashed var(--perf)}
+.cell.s-m{--c:var(--m)}.cell.s-a{--c:var(--a)}.cell.s-n{--c:var(--n)}
+.bubble{position:relative;width:min(24vw,92px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 34% 28%,var(--well-a),var(--well-b));
+  box-shadow:inset 0 4px 9px var(--well-sh),0 2px 0 var(--lip);transition:transform .15s}
+.cell:active .bubble{transform:scale(.93)}
+.bubble::after{content:"";position:absolute;inset:8px;border-radius:50%;border:2.5px dashed var(--c);opacity:.8}
+.bubble svg{position:relative;z-index:1;width:38%;height:38%;fill:none;stroke:var(--c);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cell.on .bubble{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.72),rgba(255,255,255,0) 46%),var(--c);
+  box-shadow:inset 0 -8px 12px rgba(0,0,0,.2),0 10px 18px -8px var(--c)}
+.cell.on .bubble::after{display:none}
+.cell.on .bubble svg{stroke:#fff;stroke-width:3.4;width:44%;height:44%}
+.cell .nm{margin-top:8px;font-weight:800;font-size:16px}
+.cell .st{font-size:14px;color:var(--mut);font-weight:600;min-height:21px}
+.cell.on .st{color:var(--ink);font-weight:800}
+@keyframes pop{0%{transform:scale(.84)}55%{transform:scale(1.13)}100%{transform:scale(1)}}
+@keyframes ring{from{transform:scale(1);opacity:.8}to{transform:scale(1.4);opacity:0}}
+.cell.pop .bubble{animation:pop .5s cubic-bezier(.2,1.3,.4,1)}
+.cell.pop .bubble::before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--c);animation:ring .6s ease-out forwards}
+.sum{margin:20px 4px 14px;font-size:21px;font-weight:800;letter-spacing:-.01em}
+.panel{background:var(--surface);border-radius:26px;padding:16px 10px 12px}
+.panel h3{margin:0 8px 8px;font-size:16px;font-weight:800}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.wk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 10px;border:0;border-radius:16px;background:none;color:var(--ink)}
+.wk small{font-size:12px;color:var(--day);font-weight:800}
+.wk b{font-size:16px;font-weight:800}
+.wk.today{background:var(--bg)}
+p.note{color:var(--mut);font-size:14px;margin:10px 8px 0;line-height:1.4}
+
+/* dose dots (blister cells, small) */
+.dots{display:flex;gap:4px}
+.dots.v{flex-direction:column;gap:5px}
+.dot{width:11px;height:11px;border-radius:50%;border:2px solid var(--c);display:block;box-sizing:border-box;opacity:.5}
+.s-m{--c:var(--m)}.s-a{--c:var(--a)}.s-n{--c:var(--n)}
+.dot.on{opacity:1;border-color:var(--c);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.75),rgba(255,255,255,0) 58%),var(--c)}
+.dot.miss{--c:var(--nil);opacity:1;border-color:var(--nil)}
+
+/* Calendar */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin:10px 0 2px}
+.calhead h2{margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.navbtns{display:flex;gap:8px}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);display:grid;place-items:center}
+.iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.calmeta{display:flex;align-items:center;justify-content:space-between;color:var(--mut);font-weight:600;margin:0 0 14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dow{text-align:center;color:var(--day);font-size:12.5px;font-weight:700;padding:2px 0 4px}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:62px;padding:8px 0 9px;border:0;border-radius:15px;background:var(--surface);color:var(--ink)}
+.day span{font-weight:800;font-size:15px}
+.day.today{box-shadow:0 0 0 2.5px var(--ink)}
+.day.fut{opacity:.5}
+.key{margin:14px 0 0;padding:14px 4px 0;border-top:1px solid var(--line);display:grid;gap:10px}
+.key div{display:flex;align-items:center;gap:12px;font-size:14.5px;font-weight:700;color:var(--ink)}
+.key .dot{opacity:1;flex:none;width:14px;height:14px}
+.key .dot.blank{--c:var(--mut);opacity:.75}
+.tsel{display:grid;grid-template-columns:1fr auto 1fr 1.1fr;gap:8px;align-items:center}
+.tsel span{font-weight:900;font-size:22px;color:var(--mut)}
+.tsel select{width:100%;height:56px;padding:0 10px;border-radius:16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:20px;font-weight:800;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none}
+.tsel select:focus{outline:none;border-color:var(--nil)}
+.pick{display:grid;gap:10px}
+.slotbtn{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:8px 16px;border-radius:18px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .15s}
+.slotbtn:active{transform:scale(.98)}
+.slotbtn i{flex:none;width:30px;height:30px;border-radius:50%}
+.slotbtn.s-m i{background:#F5A623}.slotbtn.s-a i{background:#36AAF2}.slotbtn.s-n i{background:#6B5CE7}
+.slotbtn b{display:block;font-size:17px}
+.slotbtn small{display:block;font-size:12.5px;color:var(--mut);font-weight:600;margin-top:1px}
+.slotbtn em{font-style:normal;color:var(--danger);font-weight:700}
+.slotbtn.tapped{border-color:var(--ink)}
+.acts{align-items:flex-start}
+.acts>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.acts small{font-size:11.5px;line-height:1.3;color:var(--mut);font-weight:600;text-align:center}
+.warn{margin:-6px 0 14px;padding:10px 12px;border-radius:14px;background:var(--warn);font-size:14px;font-weight:700;line-height:1.35}
+.how{display:grid;gap:16px;margin:2px 0 6px}
+.how div{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start}
+.how .ic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:15px;color:#fff}
+.how b{display:block;font-size:15.5px;margin-bottom:2px}
+.how p{margin:0;font-size:14.5px;line-height:1.4;color:var(--mut);font-weight:500}
+.infobtn{background:none;border:0;padding:0;font:inherit;font-weight:800;color:var(--nil);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px;color:var(--mut);font-weight:600;margin:16px 6px 0}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend .dot{display:inline-block}
+
+/* History */
+.stats{margin:8px 4px 10px;font-weight:700}
+.bar{display:flex;gap:8px;margin:0 0 12px}
+.bar .sm{flex:1}
+.wrap{overflow:auto;border-radius:22px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:var(--ink);color:var(--on-ink);font-weight:800;font-size:12px}
+td.dt.fri small,.wk.fri small{color:var(--fri)}
+.dow.fri{color:var(--fri);font-weight:900}
+tr.wks td{border-top:2.5px solid var(--mut)}
+tr.rs td{border-top:3px solid #E91E8C}
+.rsnote{font-size:12px;color:var(--nil);font-weight:800}
+td.dt small{display:block;font-size:11.5px;font-weight:800;color:var(--day);line-height:1.2}
+td.dt{font-weight:800}
+td:first-child,th:first-child{padding-left:10px}td:last-child,th:last-child{padding-right:10px}
+td.n,th:first-child{border-right:1.5px solid var(--line);text-align:center;padding-left:8px;padding-right:8px}
+th:first-child{border-right-color:rgba(255,255,255,.28)}
+td.n{color:var(--nil);background:var(--bg);font-weight:900;font-size:14px}
+td.dt,th:nth-child(2){padding-left:10px}
+td.c{min-width:0}
+td.c.has{color:var(--ink);font-weight:600}
+td:nth-child(-n+2){font-weight:900}
+td.s-m{background:var(--m-bg)}td.s-a{background:var(--a-bg)}td.s-n{background:var(--n-bg)}
+td.c:not(.has){color:var(--mut);opacity:.65}
+td.c.nil:not(.has){color:var(--nil);opacity:1;font-weight:800}
+tr.today td:nth-child(-n+2){background:var(--warn)}
+
+/* Lists (settings, profiles, day sheet) */
+.gt{margin:22px 8px 8px;font-size:15px;font-weight:800}
+.group{background:var(--surface);border-radius:24px;overflow:hidden;margin:0 0 8px}
+.group>*+*{border-top:1px solid var(--line)}
+.item{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 18px;font-weight:700;font-size:16.5px;color:var(--ink);background:none;border:0;text-align:left}
+.item>:first-child{flex:1;min-width:0}
+.item .val{color:var(--mut);font-weight:600;font-size:16px}
+.item .lead{display:flex;align-items:center;gap:12px}
+button.item,label.item{cursor:pointer}
+button.item::after,label.item:not(.sw)::after{content:"";width:9px;height:9px;flex:none;margin-right:3px;border-right:2.5px solid var(--mut);border-top:2.5px solid var(--mut);transform:rotate(45deg)}
+#pinRow>.item{border-top:0}
+.field{flex:1;min-width:0;height:58px;padding:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:600}
+.field::placeholder{color:var(--mut);font-weight:500}
+.rowbtn{display:flex;align-items:center;gap:10px;min-height:58px;padding:0;border:0;background:none;color:var(--ink);font-size:17px;font-weight:700;text-align:left}
+.chip{font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--ink);color:var(--on-ink)}
+.hero{padding:10px 6px 18px}
+.hero .logo{width:60px;height:60px;border-radius:17px;margin-bottom:16px}
+.hero h2{margin:0 0 8px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.hero p{margin:0;color:var(--mut)}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:54px;height:32px;margin:0;border:0;border-radius:16px;background:var(--line);position:relative;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.sw input:checked{background:var(--ink)}
+.sw input:checked::after{left:25px}
+
+/* Buttons */
+button.sm,label.sm{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;font-weight:800;cursor:pointer;transition:transform .12s}
+button.sm:active,label.sm:active{transform:scale(.96)}
+button.pri,label.pri{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+
+/* Bottom tab bar */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding:7px 8px calc(8px + env(safe-area-inset-bottom));
+  background:var(--nav);-webkit-backdrop-filter:saturate(1.5) blur(18px);backdrop-filter:saturate(1.5) blur(18px);border-top:1px solid var(--line)}
+nav button{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0 2px;border:0;background:none;color:var(--mut);font-size:11.5px;font-weight:700}
+nav .ic{width:58px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background .22s,transform .12s}
+nav button:active .ic{transform:scale(.94)}
+nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--ink)}
+nav button.on .ic{background:var(--ink);color:var(--on-ink)}
+
+/* Sheets */
+dialog{border:0;margin:auto auto 0;width:100%;max-width:520px;padding:12px 20px calc(20px + env(safe-area-inset-bottom));border-radius:30px 30px 0 0;background:var(--surface);color:var(--ink)}
+dialog::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+dialog[open]{animation:sheet .3s cubic-bezier(.22,.9,.3,1)}
+@keyframes sheet{from{transform:translateY(48px);opacity:0}to{transform:none;opacity:1}}
+dialog::backdrop{background:rgba(10,14,20,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+dialog h2{margin:0 0 14px;font-size:22px;font-weight:800;letter-spacing:-.01em}
+dialog input{width:100%;height:52px;padding:0 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:17px}
+dialog .group{background:var(--bg)}
+dialog .group>*+*{border-top-color:var(--line)}
+.row{display:flex;gap:10px;margin-top:16px}
+dialog .row .sm{flex:1}
+
+/* PIN screen */
+#lock{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:10px}
+#lock .logo{width:52px;height:52px;border-radius:15px;margin-bottom:6px}
+#lock h2{margin:0;font-size:24px;font-weight:800}
+#lock .sub{color:var(--mut);font-weight:600;min-height:22px;text-align:center}
+.lkmsg{color:var(--danger);font-weight:800;min-height:22px;text-align:center}
+.pdots{display:flex;gap:16px;margin:6px 0 8px;min-height:18px}
+.pdots i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--ink);display:block}
+.pdots i.f{background:var(--ink)}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+.pdots.shake{animation:shake .35s}
+.pad{display:grid;grid-template-columns:repeat(3,78px);gap:14px}
+.pad button{height:78px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);font-size:29px;font-weight:700;box-shadow:0 1px 0 var(--line);transition:transform .1s,background .1s}
+.pad button:active{transform:scale(.92);background:var(--line)}
+.pad button.ghost{background:none;box-shadow:none;font-size:19px;color:var(--ink)}
+.plinks{display:flex;gap:22px;min-height:44px}
+.plinks button{background:none;border:0;color:var(--ink);font-size:16px;font-weight:800;padding:10px}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 512 512"><defs>
+  <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#202D3D"/><stop offset="1" stop-color="#0B1018"/></linearGradient>
+  <linearGradient id="lg-foil" x1="0.1" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#E4E8ED"/><stop offset="1" stop-color="#C3CAD3"/></linearGradient>
+  <radialGradient id="lg-gl" cx=".3" cy=".25" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="512" height="512" fill="url(#lg-bg)"/>
+<g id="lg-art">
+  <rect x="46" y="176" width="420" height="160" rx="80" fill="url(#lg-foil)"/>
+  <path d="M197 200v112M315 200v112" stroke="#7D8795" stroke-opacity=".45" stroke-width="3.5" stroke-dasharray="9 9" stroke-linecap="round"/>
+  <circle cx="138" cy="256" r="51" fill="#98A3B1" fill-opacity=".5"/>
+  <circle cx="138" cy="257" r="44" fill="#F5A623"/><circle cx="138" cy="257" r="44" fill="url(#lg-gl)"/>
+  <circle cx="256" cy="256" r="51" fill="#98A3B1" fill-opacity=".5"/>
+  <circle cx="256" cy="257" r="44" fill="#36AAF2"/><circle cx="256" cy="257" r="44" fill="url(#lg-gl)"/>
+  <circle cx="374" cy="256" r="51" fill="#98A3B1" fill-opacity=".5"/>
+  <circle cx="374" cy="257" r="44" fill="#6B5CE7"/><circle cx="374" cy="257" r="44" fill="url(#lg-gl)"/>
+</g>
+</symbol></svg>
+<header>
+  <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
+  <h1>Medicine Log</h1>
+  <div id="who"></div>
+</header>
+<div id="err" class="err" hidden></div>
+<main>
+  <section id="v-profile" hidden>
+    <div class="hero">
+      <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
+      <h2>Who is using this phone?</h2>
+      <p>Tap your name. This phone remembers it until you switch profiles in Settings.</p>
+    </div>
+    <div class="group" id="profList"></div>
+    <h2 class="gt">Add a profile</h2>
+    <div class="group">
+      <div class="item">
+        <input class="field" type="text" id="newProf" placeholder="Name in English letters" maxlength="40" autocomplete="off">
+        <button class="sm pri" id="addProfBtn">Add</button>
+        <button class="sm" id="profCancel" hidden>Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-today"></section>
+
+  <section id="v-calendar" hidden>
+    <div class="calhead">
+      <h2 id="calTitle"></h2>
+      <div class="navbtns">
+        <button class="iconbtn" id="calPrev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="iconbtn" id="calNext" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <div class="calmeta"><span id="calInfo"></span><button class="sm" id="calToday">Go to today</button></div>
+    <div class="cal" id="calGrid"></div>
+    <div class="legend">
+      <span><i class="dot s-m on"></i><i class="dot s-a on"></i><i class="dot s-n on"></i>Taken</span>
+      <span><i class="dot miss"></i>NILL, not taken</span>
+      <span><i class="dot s-m"></i>Not yet</span>
+    </div>
+    <p class="note">The three dots are Morning, Afternoon and Night. Tap a day to see or fix its times.</p>
+  </section>
+
+  <section id="v-history" hidden>
+    <p class="stats" id="stats"></p>
+    <div class="bar"><button class="sm pri" id="pdfBtn2">Export PDF</button></div>
+    <div class="wrap"><table id="tbl"></table></div>
+    <p class="note">Tap any cell to add, fix or clear a time.</p>
+  </section>
+
+  <section id="v-backup" hidden>
+    <h2 class="gt">Profile</h2>
+    <div class="group">
+      <div class="item"><span>Current profile</span><span class="val" id="curProf"></span></div>
+      <button class="item" id="switchBtn"><span>Switch profile</span></button>
+    </div>
+
+    <h2 class="gt">Appearance</h2>
+    <div class="seg" id="themeSeg" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-t="system">System</button><button role="radio" data-t="light">Light</button><button role="radio" data-t="dark">Dark</button><button role="radio" data-t="evening">Evening</button>
+    </div>
+    <p class="note" id="themeNote"></p>
+
+    <h2 class="gt">Help</h2>
+    <div class="group"><button class="item" id="infoRow"><span>How doses are counted</span></button></div>
+
+    <h2 class="gt">Day count</h2>
+    <div class="group" id="rsList"></div>
+    <div class="group"><button class="item" id="rsAdd"><span>Restart the count from a date</span></button></div>
+    <p class="note">Use this after a doctor visit or a new course. The numbers in the first column start again from the number you choose, from that date onward. Your logged times are never changed.</p>
+
+    <h2 class="gt">Lock</h2>
+    <div class="group">
+      <label class="item sw"><span>PIN lock for this profile</span><input type="checkbox" id="lockToggle"></label>
+      <div id="pinRow"><button class="item" id="changePin"><span>Change PIN</span></button></div>
+    </div>
+    <p class="note">The PIN has 4 to 6 digits and is asked when the app opens and after a minute away. Each profile has its own PIN. If a PIN is forgotten, the only way back in is to erase that profile on this phone, so keep a CSV backup.</p>
+
+    <h2 class="gt">Share and back up</h2>
+    <div class="group">
+      <button class="item" id="pdfBtn"><span>Export PDF</span></button>
+      <button class="item" id="exportBtn"><span>Save backup CSV</span></button>
+      <label class="item" for="file"><span>Restore from CSV</span><input type="file" id="file" accept=".csv,text/csv,text/plain" hidden></label>
+    </div>
+    <p class="note">The PDF is for reading and sharing, with the profile name in its title. The CSV is a safety copy you can restore from after erased phone data or on a new phone. All data stays on this phone.</p>
+  </section>
+</main>
+
+<nav id="nav">
+  <button data-tab="today" class="on"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.4l2.5 2.5 5-5.2"/></svg></span>Today</button>
+  <button data-tab="calendar"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Calendar</button>
+  <button data-tab="history"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span>History</button>
+  <button data-tab="backup"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg></span>Settings</button>
+</nav>
+
+<div id="lock" hidden>
+  <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
+  <h2 id="lkTitle"></h2>
+  <div class="sub" id="lkSub"></div>
+  <div class="pdots" id="lkDots"></div>
+  <div class="lkmsg" id="lkMsg"></div>
+  <div class="pad">
+    <button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button>
+    <button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button>
+    <button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button>
+    <button id="lkOk" class="ghost">OK</button><button data-d="0">0</button><button id="lkBack" class="ghost" aria-label="Delete">&#9003;</button>
+  </div>
+  <div class="plinks"><button id="lkCancel">Cancel</button><button id="lkForgot">Forgot PIN?</button></div>
+</div>
+
+<dialog id="pdlg">
+  <h2>Edit profile</h2>
+  <input type="text" id="pName" maxlength="40">
+  <div class="row">
+    <button class="sm" id="pDelete" style="color:var(--danger)">Delete</button>
+    <button class="sm" id="pCancel">Cancel</button>
+    <button class="sm pri" id="pSave">Save</button>
+  </div>
+</dialog>
+<dialog id="sdlg">
+  <h2>Which dose is this?</h2>
+  <p class="note" id="sNow" style="margin:-8px 0 14px"></p>
+  <div class="pick" id="sBtns"></div>
+  <div class="row acts"><div><button class="sm" id="sCancel">Cancel</button><small>Cancel, nothing is logged</small></div></div>
+</dialog>
+<dialog id="idlg">
+  <h2>How doses are counted</h2>
+  <div class="how">
+    <div><span class="ic" style="background:#F5A623">1</span><span><b>You choose the dose</b><p>The button you tap, Morning, Afternoon or Night, decides which dose it is. The phone's clock only fills in the time.</p></span></div>
+    <div><span class="ic" style="background:#36AAF2">2</span><span><b>The time is when you tap</b><p>Tap a logged dose any time to change its time, clear it, or leave it as it is.</p></span></div>
+    <div><span class="ic" style="background:#6B5CE7">3</span><span><b>Midnight to 5 AM is last night</b><p>A Night dose logged from 12:00 AM to 4:59 AM is filed under the day before, so it stays with the night it belongs to.</p></span></div>
+    <div><span class="ic" style="background:#1F4FD8">4</span><span><b>Usual hours</b><p>Morning is usually 5 AM to 12 PM, Afternoon 12 PM to 8 PM and Night 8 PM to 5 AM. If you tap a dose outside its usual hours, the app asks which dose it is. The time is always the moment you tapped.</p></span></div>
+    <div><span class="ic" style="background:#D32F2F">5</span><span><b>NILL means not taken</b><p>A past day with an empty dose shows NILL. Today is never marked until the day is over.</p></span></div>
+  </div>
+  <div class="row"><button class="sm pri" id="idClose">Got it</button></div>
+</dialog>
+<dialog id="ddlg">
+  <h2 id="ddTitle"></h2>
+  <p class="note" id="ddSub" style="margin:-8px 0 14px"></p>
+  <div id="ddBody"></div>
+  <div class="row"><button class="sm pri" id="ddClose">Done</button></div>
+</dialog>
+<dialog id="rdlg">
+  <h2>Restart the day count</h2>
+  <p class="note" style="margin:-8px 0 8px">From this date, the first column starts again.</p>
+  <label class="note" for="rDate" style="margin:6px 0 4px;display:block">From date</label>
+  <input type="date" id="rDate">
+  <label class="note" for="rStart" style="margin:10px 0 4px;display:block">Number on that date</label>
+  <input type="number" id="rStart" inputmode="numeric" min="1" max="9999" value="1">
+  <div class="row">
+    <button class="sm" id="rDel" style="color:var(--danger)">Remove</button>
+    <button class="sm" id="rCancel">Cancel</button>
+    <button class="sm pri" id="rSave">Save</button>
+  </div>
+</dialog>
+<dialog id="dlg">
+  <h2 id="dlgTitle"></h2>
+  <p class="warn" id="dlgNote" hidden></p>
+  <div class="tsel" id="dt" role="group" aria-label="Time">
+    <select id="tH" aria-label="Hour"></select><span>:</span><select id="tM" aria-label="Minute"></select><select id="tP" aria-label="AM or PM"><option>AM</option><option>PM</option></select>
+  </div>
+  <div class="row acts">
+    <div id="clearCol"><button class="sm" id="dlgClear">Clear</button><small>Removes this dose's time</small></div>
+    <div><button class="sm" id="dlgCancel">Cancel</button><small>Closes with no change</small></div>
+    <div><button class="sm pri" id="dlgSave">Save</button><small>Keeps the time above</small></div>
+  </div>
+</dialog>
+<script>
+// ==PURE-START==
+let data = {}; // 'YYYY-MM-DD' -> {m,a,n} each 'YYYY-MM-DDTHH:MM' (local time)
+const SLOTS = [
+  {k:'m', label:'Morning',   def:'10:00'},
+  {k:'a', label:'Afternoon', def:'15:00'},
+  {k:'n', label:'Night',     def:'22:00'}
+];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const pad = n => String(n).padStart(2,'0');
+function dstr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function pdate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function addDays(s,n){ const d=pdate(s); d.setDate(d.getDate()+n); return dstr(d); }
+function diff(a,b){ const A=pdate(a),B=pdate(b); return Math.round((Date.UTC(B.getFullYear(),B.getMonth(),B.getDate())-Date.UTC(A.getFullYear(),A.getMonth(),A.getDate()))/864e5); }
+function today(){ return dstr(new Date()); }
+function nowIso(){ const d=new Date(); return dstr(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); }
+function shortDate(s){ const d=pdate(s); return pad(d.getDate())+' '+MON[d.getMonth()]; }
+function dayName(s){ return DAYS[pdate(s).getDay()]; }
+function longDate(s){ const d=pdate(s); return dayName(s)+', '+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear(); }
+function fmtTime(ts){ let h=Number(ts.slice(11,13)); const m=ts.slice(14,16); const ap=h>=12?'pm':'am'; h=h%12||12; return h+':'+m+' '+ap; }
+function keys(){ return Object.keys(data).sort(); }
+function firstDate(){ const k=keys(), t=today(); return k.length && k[0]<t ? k[0] : t; }
+function lastDate(){ const k=keys(), t=today(); return k.length && k[k.length-1]>t ? k[k.length-1] : t; }
+
+function parseTime(str){
+  const m=String(str||'').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?m?\.?$/i);
+  if(!m) return null;
+  let h=Number(m[1]); const mi=Number(m[2]);
+  if(m[3]){ const p=m[3].toLowerCase(); if(h<1||h>12) return null; h=h%12+(p==='p'?12:0); }
+  if(h>23||mi>59) return null;
+  return pad(h)+':'+pad(mi);
+}
+function parseDateCell(str){
+  const s=String(str||'').trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m=s.match(/^(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?(?:,?\s+(\d{4}))?$/);
+  if(!m) return null;
+  const mi=MON.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());
+  if(mi<0) return null;
+  const now=new Date();
+  let y=m[3]?Number(m[3]):now.getFullYear();
+  if(!m[3] && mi>now.getMonth()) y-=1;
+  return y+'-'+pad(mi+1)+'-'+pad(Number(m[1]));
+}
+function parseCSV(t){
+  const rows=[]; let row=[], cell='', q=false;
+  t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){ row.push(cell); cell=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n') i++; row.push(cell); cell=''; rows.push(row); row=[]; }
+    else cell+=c;
+  }
+  if(cell!==''||row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+// A Night time between 12:00 am and 4:59 am belongs to the previous date's row, so its timestamp is the next calendar day.
+function importRows(rows){
+  if(!rows.length) return null;
+  const head=rows[0].map(x=>x.trim().toLowerCase());
+  const ix={d:head.indexOf('date'),m:head.indexOf('morning'),a:head.indexOf('afternoon'),n:head.indexOf('night')};
+  if(ix.d<0||(ix.m<0&&ix.a<0&&ix.n<0)) return null;
+  const out={};
+  for(const r of rows.slice(1)){
+    const date=parseDateCell(r[ix.d]);
+    if(!date) continue;
+    for(const k of ['m','a','n']){
+      if(ix[k]<0) continue;
+      const tm=parseTime(r[ix[k]]);
+      if(!tm) continue;
+      const nextDay = k==='n' && Number(tm.slice(0,2))<5;
+      (out[date]=out[date]||{})[k]=(nextDay?addDays(date,1):date)+'T'+tm;
+    }
+  }
+  return out;
+}
+const WEEKSTART = 6; // the week always starts on Saturday (Bangladesh); Friday is the holiday
+const WD3=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+// A slot counts as "not taken" (NILL) only after its day is over. Last night's Night can still be logged until 5 AM.
+function pastSlot(d,k){ return d<today() && !(k==='n' && d===addDays(today(),-1) && Number(nowIso().slice(11,13))<5); }
+let RESTARTS = []; // [{date:'YYYY-MM-DD', start:number}] chosen by the user; the count restarts from `start` on that date
+function serialOf(d,first,rs){
+  let best=null;
+  for(const r of (rs||[])) if(r.date<=d && (!best||r.date>best.date)) best=r;
+  return best ? best.start+diff(best.date,d) : diff(first,d)+1;
+}
+function restartsFromRows(rows){
+  const head=rows[0].map(x=>x.trim().toLowerCase());
+  const si=head.findIndex(h=>h==='serial'||h==='#'||h==='sl'||h==='no'), di=head.indexOf('date');
+  if(si<0||di<0) return [];
+  const out=[]; let prevN=null, prevD=null;
+  for(const r of rows.slice(1)){
+    const date=parseDateCell(r[di]); const n=parseInt(String(r[si]||'').trim(),10);
+    if(!date||!(n>=1)) continue;
+    if(prevN===null){ if(n!==1) out.push({date,start:n}); }
+    else if(n!==prevN+diff(prevD,date)) out.push({date,start:n});
+    prevN=n; prevD=date;
+  }
+  return out;
+}
+function csvEsc(s){ s=String(s); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+function buildCSV(){
+  const first=firstDate(), last=lastDate();
+  const lines=['Serial,Date,Day,Morning,Afternoon,Night'];
+  for(let d=first; d<=last; d=addDays(d,1)){
+    const r=data[d]||{}, full=pdate(d);
+    lines.push([serialOf(d,first,RESTARTS), pad(full.getDate())+' '+MON[full.getMonth()]+' '+full.getFullYear(), dayName(d),
+      r.m?fmtTime(r.m):'', r.a?fmtTime(r.a):'', r.n?fmtTime(r.n):''].map(csvEsc).join(','));
+  }
+  return lines.join('\r\n')+'\r\n';
+}
+
+// ---- PDF (hand-written, no libraries, works offline) ----
+function pdfSafe(s){ return String(s).replace(/[^\x20-\x7e]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+function buildPDF(name){
+  const W=595,H=842,M=40,RH=19.5;
+  const cols=[{h:'#',w:34,f:'0.85 0.27 0.30'},{h:'Date',w:76},{h:'Day',w:82},{h:'Morning',w:101,f:'1 0.96 0.80',hf:'0.98 0.85 0.45'},{h:'Afternoon',w:101,f:'0.88 0.94 1',hf:'0.66 0.80 0.96'},{h:'Night',w:101,f:'0.92 0.90 0.98',hf:'0.76 0.71 0.93'}];
+  const TW=cols.reduce((a,c)=>a+c.w,0), x0=(W-TW)/2;
+  const first=firstDate(), last=lastDate(), dates=[];
+  for(let d=first; d<=last; d=addDays(d,1)) dates.push(d);
+  let doses=0; for(const k in data){ const r=data[k]; doses+=(r.m?1:0)+(r.a?1:0)+(r.n?1:0); }
+  const HEAD1=80, FOOT=26;
+  const perFirst=Math.floor((H-2*M-HEAD1-RH-FOOT)/RH), perNext=Math.floor((H-2*M-RH-FOOT)/RH);
+  const chunks=[]; let i=0;
+  chunks.push(dates.slice(0,perFirst)); i=perFirst;
+  while(i<dates.length){ chunks.push(dates.slice(i,i+perNext)); i+=perNext; }
+  const T=(x,y,s,f,sz)=>'BT /'+f+' '+sz+' Tf '+x.toFixed(1)+' '+(H-y).toFixed(1)+' Td ('+pdfSafe(s)+') Tj ET\n';
+  const TB=(x,y,s,sz,c)=>{ c=c||'0 0 0'; return c+' rg '+c+' RG 0.5 w BT /F2 '+sz+' Tf 2 Tr '+x.toFixed(1)+' '+(H-y).toFixed(1)+' Td ('+pdfSafe(s)+') Tj 0 Tr ET 0 g 0 G\n'; };
+  const num=(n)=>n.toFixed(1);
+  const pages=chunks.map((rows,p)=>{
+    let o='0 g\n';
+    const top=p===0?M+HEAD1:M;
+    if(p===0){
+      o+='0.22 0.38 0.78 rg\n'+T(x0,M+16,'Daily Medicine Intake Log'+(name?' ('+name+')':''),'F2',16)+'0 g\n';
+      { const sw=TW/3; ['0.96 0.66 0.14','0.21 0.67 0.95','0.42 0.36 0.91'].forEach((c,i)=>{ o+=c+' rg '+num(x0+i*sw)+' '+num(H-(M+HEAD1-8))+' '+num(sw)+' 3.5 re f\n'; }); o+='0 g\n'; }
+      const f=pdate(first), l=pdate(last);
+      o+=T(x0,M+36,pad(f.getDate())+' '+MON[f.getMonth()]+' '+f.getFullYear()+' to '+pad(l.getDate())+' '+MON[l.getMonth()]+' '+l.getFullYear()+'   |   '+dates.length+(dates.length===1?' day, ':' days, ')+doses+(doses===1?' dose':' doses')+' logged','F1',9.5);
+      { const ly=M+56; let lx=x0; const cw=4.3;
+        o+='0.90 0.97 0.92 rg '+num(lx)+' '+num(H-(ly+3))+' 12 9 re f\n0.04 0.56 0.30 rg\n'+T(lx+16,ly+1,'Friday (holiday)','F2',8.5)+'0 g\n'; lx+=16+'Friday (holiday)'.length*cw+14;
+        o+='0.22 0.38 0.78 RG 2 w '+num(lx)+' '+num(H-(ly-1))+' m '+num(lx+14)+' '+num(H-(ly-1))+' l S\n0.15 g\n'+T(lx+19,ly+1,'new week starts Saturday','F1',8.5); lx+=19+'new week starts Saturday'.length*cw+14;
+        o+='0.91 0.12 0.55 RG 2 w '+num(lx)+' '+num(H-(ly-1))+' m '+num(lx+14)+' '+num(H-(ly-1))+' l S\n0.15 g\n'+T(lx+19,ly+1,'count restarted','F1',8.5); lx+=19+'count restarted'.length*cw+14;
+        o+='0.11 0.31 0.85 rg\n'+T(lx,ly+1,'NILL','F2',8.5)+'0.15 g\n'+T(lx+22,ly+1,'= not taken','F1',8.5)+'0 g 0 G\n'; }
+    }
+    const nrows=rows.length, th=(nrows+1)*RH;
+    // header shading
+    { let fx=x0; cols.forEach(c=>{
+        if(c.f) o+=c.f+' rg '+num(fx)+' '+num(H-(top+th))+' '+c.w+' '+(th-RH)+' re f\n';
+        o+='0.22 0.38 0.78 rg '+num(fx)+' '+num(H-(top+RH))+' '+c.w+' '+RH+' re f\n';
+        fx+=c.w; });
+      rows.forEach((d,ri)=>{ if(pdate(d).getDay()===5) o+='0.90 0.97 0.92 rg '+num(x0+cols[0].w)+' '+num(H-(top+(ri+2)*RH))+' '+(cols[1].w+cols[2].w)+' '+RH+' re f\n'; });
+      o+='0 g\n'; }
+    // grid
+    o+='0.60 0.66 0.80 RG 0.6 w\n';
+    o+=num(x0)+' '+num(H-(top+th))+' '+TW+' '+th+' re S\n';
+    for(let r=1;r<=nrows;r++){ const y=H-(top+r*RH); o+=num(x0+cols[0].w)+' '+num(y)+' m '+num(x0+TW)+' '+num(y)+' l S\n'; /* skip the serial column */ }
+    let cx=x0; for(let c=0;c<cols.length-1;c++){ cx+=cols[c].w; o+=num(cx)+' '+num(H-top)+' m '+num(cx)+' '+num(H-(top+th))+' l S\n'; }
+    // thin light dividers inside the red serial column
+    o+='0.96 0.72 0.73 RG 0.7 w\n';
+    for(let r=1;r<=nrows;r++){ const y=H-(top+r*RH); o+=num(x0)+' '+num(y)+' m '+num(x0+cols[0].w)+' '+num(y)+' l S\n'; }
+    o+='0.22 0.38 0.78 RG 2 w\n';
+    rows.forEach((d,ri)=>{ if(ri>0 && pdate(d).getDay()===WEEKSTART){ const y=H-(top+(ri+1)*RH); o+=num(x0+cols[0].w)+' '+num(y)+' m '+num(x0+TW)+' '+num(y)+' l S\n'; /* skip the serial column */ } });
+    o+='0.91 0.12 0.55 RG 2.4 w\n';
+    rows.forEach((d,ri)=>{ if(ri>0 && RESTARTS.some(r=>r.date===d)){ const y=H-(top+(ri+1)*RH); o+=num(x0+cols[0].w)+' '+num(y)+' m '+num(x0+TW)+' '+num(y)+' l S\n'; /* skip the serial column */ } });
+    o+='0 G 0 g\n';
+    // header text
+    o+='1 g\n'; cx=x0; cols.forEach(c=>{ const tx=c.h==='#'? cx+(c.w-c.h.length*0.556*10.5)/2 : cx+6; o+=TB(tx,top+14,c.h,10.5,'1 1 1'); cx+=c.w; }); o+='0 g\n';
+    // rows
+    rows.forEach((d,ri)=>{
+      const y=top+(ri+1)*RH+14, rec=data[d]||{}, fd=pdate(d);
+      const cells=[String(serialOf(d,first,RESTARTS)), pad(fd.getDate())+' '+MON[fd.getMonth()]+' '+fd.getFullYear(), dayName(d), rec.m?fmtTime(rec.m):'', rec.a?fmtTime(rec.a):'', rec.n?fmtTime(rec.n):''];
+      const past=d<today();
+      let x=x0; cells.forEach((t,ci)=>{ const c=cols[ci]; if(t){ const tx=ci===0? x+(c.w-t.length*0.556*10)/2 : x+6; const col=ci===0?'1 1 1':(ci===2?(fd.getDay()===5?'0.04 0.56 0.30':'0.78 0.13 0.13'):'0 0 0'); o+=(ci<3?TB(tx,y,t,10,col):T(tx,y,t,'F2',10)); } else if(ci>=3 && pastSlot(d,['m','a','n'][ci-3])){ o+='0.11 0.31 0.85 rg\n'+T(x+6,y,'NILL','F2',10)+'0 g\n'; } x+=c.w; });
+    });
+    // footer
+    o+='0.4 g\n'+T(x0,H-24,'Generated '+longDate(today()),'F1',8)+T(x0+TW-52,H-24,'Page '+(p+1)+' of '+chunks.length,'F1',8)+'0 g\n';
+    return o;
+  });
+  const n=pages.length, objs=[];
+  objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2]='<< /Type /Pages /Kids ['+pages.map((_,k)=>(5+k*2)+' 0 R').join(' ')+'] /Count '+n+' >>';
+  objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  pages.forEach((c,k)=>{
+    objs[5+k*2]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+k*2)+' 0 R >>';
+    objs[6+k*2]='<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream';
+  });
+  let out='%PDF-1.4\n'; const off=[];
+  for(let k=1;k<objs.length;k++){ off[k]=out.length; out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'; }
+  const xref=out.length;
+  out+='xref\n0 '+objs.length+'\n0000000000 65535 f \n';
+  for(let k=1;k<objs.length;k++) out+=String(off[k]).padStart(10,'0')+' 00000 n \n';
+  out+='trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  return out;
+}
+// ==PURE-END==
+
+// ---------- storage (IndexedDB) ----------
+let db;
+function openDB(pid){ return new Promise((res,rej)=>{ const r=indexedDB.open('medlog-'+pid,1); r.onupgradeneeded=()=>r.result.createObjectStore('days',{keyPath:'date'}); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+function loadAll(){ return new Promise((res,rej)=>{ const q=db.transaction('days').objectStore('days').getAll(); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+function saveDay(date){
+  return new Promise((res,rej)=>{
+    const tx=db.transaction('days','readwrite'), s=tx.objectStore('days'), rec=data[date];
+    if(rec && (rec.m||rec.a||rec.n)) s.put({date,...rec}); else { s.delete(date); delete data[date]; }
+    tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);
+  });
+}
+const $ = id => document.getElementById(id);
+function showErr(msg){ const e=$('err'); e.textContent=msg; e.hidden=false; }
+
+async function setSlot(date,k,ts){
+  const rec=data[date]||(data[date]={});
+  if(ts) rec[k]=ts; else delete rec[k];
+  try{ await saveDay(date); }catch(e){ showErr('Could not save: '+e.message); }
+  render();
+}
+// Night doses taken from 00:00 to 04:59 belong to the previous day's row (same as the old Excel sheet).
+function nightDay(){ const n=nowIso(); return Number(n.slice(11,13))<5 ? addDays(n.slice(0,10),-1) : n.slice(0,10); }
+function commitDose(k,now){
+  const date = k==='n' ? nightDay() : now.slice(0,10);
+  justLogged={date,k};
+  try{ if(navigator.vibrate) navigator.vibrate(14); }catch(e){}
+  setSlot(date,k,now);
+}
+const SLOT_HINT={m:'Usually from 5 AM to 12 PM',a:'Usually from 12 PM to 8 PM',n:'Usually from 8 PM to 5 AM'};
+// The time is always the moment of the tap. Only the dose (Morning / Afternoon / Night) can be asked about.
+function askWhichDose(tapped,now){
+  const today0=now.slice(0,10);
+  $('sNow').textContent="It's "+fmtTime(now)+". The time will be saved as "+fmtTime(now)+". Which dose did you take? Pick one to save it.";
+  $('sBtns').innerHTML=SLOTS.map(sl=>{
+    const d = sl.k==='n' ? nightDay() : today0, ex=(data[d]||{})[sl.k];
+    return '<button class="slotbtn s-'+sl.k+(sl.k===tapped?' tapped':'')+'" data-k="'+sl.k+'"><i></i><span><b>'+sl.label+'</b><small>'+SLOT_HINT[sl.k]+'</small></span></button>';
+  }).join('');
+  pendingNow=now; $('sdlg').showModal();
+}
+let pendingNow=null;
+$('sBtns').addEventListener('click',e=>{ const b=e.target.closest('.slotbtn'); if(!b) return; $('sdlg').close(); commitDose(b.dataset.k,pendingNow); });
+$('sCancel').onclick=()=>$('sdlg').close();
+function logNow(k){
+  const now=nowIso(), hh=Number(now.slice(11,13));
+  const odd = (k==='m' && hh>=12) || (k==='a' && (hh>=20 || hh<12)) || (k==='n' && hh>=5 && hh<20);
+  if(odd){ askWhichDose(k,now); return; }
+  commitDose(k,now);
+}
+
+// ---------- PIN lock (per profile) ----------
+let pinState=null, hiddenAt=0, locking=false;
+function pinPad(opts){
+  return new Promise(res=>{
+    if(pinState){ const prev=pinState; pinState=null; prev.res(null); }
+    pinState={buf:'',opts,res};
+    drawPin(); $('lock').hidden=false;
+  });
+}
+function drawPin(){
+  const {buf,opts}=pinState;
+  $('lkTitle').textContent=opts.title; $('lkSub').textContent=opts.sub||''; $('lkMsg').textContent=opts.msg||'';
+  $('lkDots').classList.toggle('shake',!!opts.msg&&!buf.length);
+  const n=opts.len||Math.max(4,buf.length);
+  $('lkDots').innerHTML=Array.from({length:n},(_,i)=>'<i'+(i<buf.length?' class="f"':'')+'></i>').join('');
+  $('lkOk').style.visibility=opts.len?'hidden':'visible'; $('lkOk').disabled=buf.length<4;
+  $('lkCancel').hidden=!opts.cancel; $('lkForgot').hidden=!opts.forgot;
+}
+function pinDone(v){ if(!pinState) return; const {res}=pinState; pinState=null; $('lock').hidden=true; res(v); }
+function pinDigit(d){
+  if(!pinState||pinState.buf.length>=6) return;
+  pinState.buf+=d; drawPin();
+  const L=pinState.opts.len; if(L&&pinState.buf.length===L) pinDone(pinState.buf);
+}
+$('lock').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||!pinState) return;
+  if(b.dataset.d!==undefined) pinDigit(b.dataset.d);
+  else if(b.id==='lkBack'){ pinState.buf=pinState.buf.slice(0,-1); drawPin(); }
+  else if(b.id==='lkOk'){ if(pinState.buf.length>=4) pinDone(pinState.buf); }
+  else if(b.id==='lkCancel') pinDone(null);
+  else if(b.id==='lkForgot') pinDone('__forgot__');
+});
+document.addEventListener('keydown',e=>{
+  if(!pinState) return;
+  if(/^\d$/.test(e.key)) pinDigit(e.key);
+  else if(e.key==='Backspace'){ pinState.buf=pinState.buf.slice(0,-1); drawPin(); }
+  else if(e.key==='Enter' && !pinState.opts.len && pinState.buf.length>=4) pinDone(pinState.buf);
+});
+async function hashPin(pin,salt){
+  const str=salt+':'+pin;
+  try{
+    if(window.crypto && crypto.subtle){
+      const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+  }catch(e){}
+  let h=2166136261; for(const c of str){ h^=c.charCodeAt(0); h=Math.imul(h,16777619)>>>0; }
+  return 'f'+h.toString(16);
+}
+async function verifyPin(p,pin){ return (await hashPin(pin,p.lock.salt))===p.lock.hash; }
+async function setNewPin(){
+  const a=await pinPad({title:'Choose a PIN',sub:'4 to 6 digits',cancel:true}); if(!a) return null;
+  const b=await pinPad({title:'Repeat the PIN',sub:'Type it once more',len:a.length,cancel:true}); if(!b) return null;
+  if(a!==b){ alert('The two PINs did not match. Please try again.'); return null; }
+  const salt=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(x=>x.toString(16).padStart(2,'0')).join('');
+  return {salt,hash:await hashPin(a,salt),len:a.length};
+}
+async function confirmPin(p){
+  let msg='';
+  for(;;){
+    const pin=await pinPad({title:'Enter PIN',sub:p.name,msg,len:p.lock.len,cancel:true});
+    if(pin===null) return false;
+    if(await verifyPin(p,pin)) return true;
+    msg='Wrong PIN';
+  }
+}
+function removeProfile(p){
+  if(p.id===activeId){ if(db){ db.close(); db=null; } data={}; activeId=null; choosing=false; }
+  profiles=profiles.filter(x=>x.id!==p.id); saveProfiles();
+  try{ indexedDB.deleteDatabase('medlog-'+p.id); }catch(e){}
+}
+async function forgotFlow(p){
+  if(!confirm('Forgot the PIN? The only way in is to ERASE all data of "'+p.name+'" on this phone. A CSV backup can restore it later. Erase now?')) return false;
+  if(!confirm('Really erase "'+p.name+'" and all its data? This cannot be undone.')) return false;
+  removeProfile(p); return true;
+}
+// resolves true when unlocked; false when cancelled or when the profile was erased via "Forgot PIN"
+async function unlockProfile(p,cancellable){
+  let msg='';
+  for(;;){
+    const pin=await pinPad({title:'Enter PIN',sub:p.name,msg,len:p.lock.len,cancel:cancellable,forgot:true});
+    if(pin===null) return false;
+    if(pin==='__forgot__'){ if(await forgotFlow(p)) return false; msg=''; continue; }
+    if(await verifyPin(p,pin)) return true;
+    msg='Wrong PIN';
+  }
+}
+async function pickProfile(id){
+  const p=profiles.find(x=>x.id===id); if(!p) return;
+  if(p.lock && p.id!==activeId){ if(!(await unlockProfile(p,true))){ render(); return; } }
+  activate(id);
+}
+async function relock(ap){
+  locking=true;
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  await unlockProfile(ap,false);
+  locking=false; hiddenAt=0; render();
+}
+
+// ---------- UI ----------
+let tab='today', justLogged=null;
+const TABS=['today','calendar','history','backup'];
+
+
+const PILL='<svg viewBox="0 0 24 24"><g transform="rotate(-35 12 12)"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></g></svg>';
+const TICK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function greeting(){ const h=new Date().getHours(); return h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':h<21?'Good evening':'Good night'; }
+function renderToday(){
+  const t=today(), first=firstDate(), n=serialOf(t,first,RESTARTS), nd=nightDay();
+  let taken=0, cells='';
+  for(const sl of SLOTS){
+    const cd = sl.k==='n' ? nd : t, ts=(data[cd]||{})[sl.k]; if(ts) taken++;
+    const pop=justLogged&&justLogged.date===cd&&justLogged.k===sl.k;
+    cells+='<button class="cell s-'+sl.k+(ts?' on':'')+(pop?' pop':'')+'" data-date="'+cd+'" data-k="'+sl.k+'"><span class="bubble">'+(ts?TICK:PILL)+'</span><span class="nm">'+sl.label+'</span><span class="st">'+(ts?fmtTime(ts):(cd!==t?'Last night':'Tap to log'))+'</span></button>';
+  }
+  justLogged=null;
+  const when = nd===t ? ' today' : '';
+  const sum=taken===3?'All three doses taken'+when:(taken===0?'No dose logged yet'+when:taken+' of 3 doses taken'+when);
+  let wk='';
+  for(let i=6;i>=0;i--){
+    const d=addDays(t,-i), r=data[d]||{}, past=d<t&&d>=first;
+    let dots='';
+    for(const sl of SLOTS) dots+='<i class="dot s-'+sl.k+(r[sl.k]?' on':(past&&pastSlot(d,sl.k)?' miss':''))+'"></i>';
+    wk+='<button class="wk'+(d===t?' today':'')+(pdate(d).getDay()===5?' fri':'')+'" data-date="'+d+'"><small>'+dayName(d).slice(0,3)+'</small><b>'+pdate(d).getDate()+'</b><span class="dots v">'+dots+'</span></button>';
+  }
+  const dt=pdate(t);
+  $('v-today').innerHTML=
+    '<h2 class="greet">'+greeting()+'</h2>'+
+    '<div class="dateline"><span>'+dayName(t)+', '+dt.getDate()+' '+MONTHS[dt.getMonth()]+'</span><span class="daychip">Day '+n+'</span></div>'+
+    '<div class="strip">'+cells+'</div>'+
+    '<p class="sum">'+sum+'</p>'+
+    '<div class="panel"><h3>Last 7 days</h3><div class="week">'+wk+'</div>'+
+      '<div class="key" aria-label="Dot meanings"><div><i class="dot on s-m"></i>Yellow dot means Morning</div><div><i class="dot on s-a"></i>Blue dot means Afternoon</div><div><i class="dot on s-n"></i>Purple dot means Night</div><div><i class="dot blank"></i>Empty circle means not taken</div></div></div>'+
+    '<p class="note">Tap a logged dose to change its time. <button class="infobtn" id="infoBtn">How doses are counted</button></p>';
+}
+function renderHistory(){
+  const first=firstDate(), last=lastDate(), t=today();
+  const dates=[]; for(let d=first; d<=last; d=addDays(d,1)) dates.push(d);
+  let doses=0; for(const k in data){ const r=data[k]; doses+=(r.m?1:0)+(r.a?1:0)+(r.n?1:0); }
+  $('stats').textContent=dates.length+(dates.length===1?' day, ':' days, ')+doses+(doses===1?' dose':' doses')+' logged';
+  let h='<thead><tr><th>#</th><th>Date</th><th class="s-m">Morning</th><th class="s-a">Afternoon</th><th class="s-n">Night</th></tr></thead><tbody>';
+  for(const d of dates){
+    const r=data[d]||{};
+    h+='<tr class="'+(d===t?'today ':'')+(d!==first&&pdate(d).getDay()===WEEKSTART?'wks ':'')+(RESTARTS.some(x=>x.date===d)?'rs':'')+'"><td class="n">'+serialOf(d,first,RESTARTS)+'</td><td class="dt'+(pdate(d).getDay()===5?' fri':'')+'">'+shortDate(d)+'<small>'+dayName(d).slice(0,3)+'</small></td>';
+    for(const s of SLOTS){ const ts=r[s.k]; const nil=!ts&&pastSlot(d,s.k); h+='<td class="c s-'+s.k+(ts?' has':'')+(nil?' nil':'')+'" data-date="'+d+'" data-k="'+s.k+'">'+(ts?fmtTime(ts):(nil?'NILL':'–'))+'</td>'; }
+    h+='</tr>';
+  }
+  $('tbl').innerHTML=h+'</tbody>';
+}
+// ---------- profiles (kept per phone; each profile has its own database) ----------
+let profiles=[], activeId=null, choosing=false;
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function loadProfiles(){
+  try{ profiles=JSON.parse(localStorage.getItem('profiles')||'[]'); activeId=localStorage.getItem('activeProfile'); }
+  catch(e){ profiles=[]; activeId=null; }
+  if(!Array.isArray(profiles)) profiles=[];
+  if(!profiles.some(p=>p.id===activeId)) activeId=null;
+}
+function saveProfiles(){
+  try{
+    localStorage.setItem('profiles',JSON.stringify(profiles));
+    if(activeId) localStorage.setItem('activeProfile',activeId); else localStorage.removeItem('activeProfile');
+  }catch(e){ showErr('Could not remember the profile on this phone.'); }
+}
+function activeProfile(){ return profiles.find(p=>p.id===activeId)||null; }
+function cleanName(v){
+  const n=String(v).trim().replace(/\s+/g,' ');
+  if(!n) return '';
+  if(/[^\x20-\x7e]/.test(n)){ alert('নামটা শুধু English অক্ষরে লিখুন (যেমন: Abida Sultana)।\nPlease use English letters only.'); return ''; }
+  return n;
+}
+async function activate(id){
+  if(db){ db.close(); db=null; }
+  data={}; activeId=id; choosing=false; tab='today'; saveProfiles();
+  try{
+    db=await openDB(id);
+    for(const r of await loadAll()){ const {date,...rest}=r; data[date]=rest; }
+    if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  }catch(e){ showErr('Storage unavailable: '+e.message+'. Data will not be saved.'); }
+  render();
+}
+function addProfile(v){
+  const name=cleanName(v); if(!name) return;
+  if(profiles.some(p=>p.name.toLowerCase()===name.toLowerCase())){ alert('This name already exists.'); return; }
+  profiles.push({id:'p'+Date.now().toString(36),name}); saveProfiles();
+  $('newProf').value=''; render();
+}
+function renderProfiles(){
+  const ap=activeProfile(); let h='';
+  for(const p of profiles){
+    const cur=ap&&ap.id===p.id;
+    h+='<div class="item"><button class="rowbtn" data-act="pick" data-id="'+p.id+'"><span>'+esc(p.name)+'</span>'+(cur?'<span class="chip">Current</span>':'')+'</button><button class="sm" data-act="edit" data-id="'+p.id+'">Edit</button></div>';
+  }
+  $('profList').innerHTML=h||'<div class="item"><span class="val">No profile on this phone yet. Add a name below.</span></div>';
+  $('profCancel').hidden=!(ap&&choosing);
+}
+
+function render(){
+  const ap=activeProfile(), chooser=!ap||choosing;
+  $('v-profile').hidden=!chooser;
+  $('nav').hidden=chooser;
+  $('who').textContent=ap?ap.name:'';
+  for(const n of ['today','calendar','history','backup']) $('v-'+n).hidden = chooser || n!==tab;
+  if(chooser){ renderProfiles(); return; }
+  RESTARTS=ap.restarts||[];
+  $('curProf').textContent=ap.name; renderRs();
+  $('lockToggle').checked=!!ap.lock; $('pinRow').hidden=!ap.lock;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  if(tab==='today') renderToday();
+  if(tab==='calendar') renderCalendar();
+  if(tab==='history') renderHistory();
+}
+
+// ---------- calendar ----------
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let calMonth=null;
+function renderCalendar(){
+  if(!calMonth) calMonth=today().slice(0,7);
+  const [y,m]=calMonth.split('-').map(Number);
+  $('calTitle').textContent=MONTHS[m-1]+' '+y;
+  const cur=today().slice(0,7);
+  $('calInfo').textContent=new Date(y,m,0).getDate()+' days, '+(calMonth<cur?'past month':(calMonth===cur?'this month':'upcoming month'));
+  const lead=(new Date(y,m-1,1).getDay()-WEEKSTART+7)%7, dim=new Date(y,m,0).getDate(), t=today(), first=firstDate();
+  let h=Array.from({length:7},(_,i)=>WD3[(WEEKSTART+i)%7]).map(x=>'<div class="dow'+(x==='Fri'?' fri':'')+'">'+x+'</div>').join('');
+  for(let i=0;i<lead;i++) h+='<div></div>';
+  for(let day=1;day<=dim;day++){
+    const d=y+'-'+pad(m)+'-'+pad(day), rec=data[d]||{}, past=d<t&&d>=first;
+    let dots='';
+    for(const sl of SLOTS) dots+='<i class="dot s-'+sl.k+(rec[sl.k]?' on':(past&&pastSlot(d,sl.k)?' miss':''))+'"></i>';
+    h+='<button class="day'+(d===t?' today':'')+(d>t?' fut':'')+'" data-date="'+d+'"><span>'+day+'</span><div class="dots">'+dots+'</div></button>';
+  }
+  $('calGrid').innerHTML=h;
+}
+function shiftMonth(n){
+  let [y,m]=calMonth.split('-').map(Number); m+=n;
+  while(m<1){ m+=12; y--; } while(m>12){ m-=12; y++; }
+  calMonth=y+'-'+pad(m); renderCalendar();
+}
+function openDay(d){
+  const t=today(), rec=data[d]||{}, n=serialOf(d,firstDate(),RESTARTS);
+  $('ddTitle').textContent=longDate(d);
+  $('ddSub').textContent=d>=firstDate()&&d<=t?'Day '+n:'';
+  let h='';
+  if(d>t) h='<p class="note" style="margin:0 0 4px">This day has not come yet.</p>';
+  else{
+    h='<div class="group">';
+    for(const sl of SLOTS){
+      const ts=rec[sl.k], nil=!ts&&pastSlot(d,sl.k)&&d>=firstDate();
+      h+='<button class="item" data-date="'+d+'" data-k="'+sl.k+'"><span class="lead"><i class="dot s-'+sl.k+' on"></i>'+sl.label+'</span><span class="val"'+(nil?' style="color:var(--nil);font-weight:800"':'')+'>'+(ts?fmtTime(ts):(nil?'NILL':'Add time'))+'</span></button>';
+    }
+    h+='</div>';
+  }
+  $('ddBody').innerHTML=h;
+  $('ddlg').showModal();
+}
+
+// ---------- edit dialog ----------
+let editing=null;
+// 12-hour time picker (always shows 1-12 and AM/PM, whatever the phone's clock setting is)
+(function(){ let h='',m=''; for(let i=1;i<=12;i++) h+='<option value="'+i+'">'+i+'</option>'; for(let i=0;i<60;i++) m+='<option value="'+i+'">'+pad(i)+'</option>'; $('tH').innerHTML=h; $('tM').innerHTML=m; })();
+function setT(v){ const hh=Number(v.slice(0,2)); $('tH').value=String(hh%12||12); $('tM').value=String(Number(v.slice(3,5))); $('tP').value=hh>=12?'PM':'AM'; }
+function getT(){ let h=Number($('tH').value)%12; if($('tP').value==='PM') h+=12; return pad(h)+':'+pad(Number($('tM').value)); }
+function openEdit(date,k,prefill,note){
+  const s=SLOTS.find(x=>x.k===k); editing={date,k};
+  $('dlgTitle').textContent=shortDate(date)+' · '+s.label;
+  const cur=(data[date]||{})[k];
+  setT(prefill||(cur?cur.slice(11,16):s.def));
+  $('dlgNote').hidden=!note; $('dlgNote').textContent=note||'';
+  $('clearCol').hidden=!cur;
+  $('dlg').showModal();
+}
+$('dlgSave').onclick=()=>{
+  const v=getT();
+  if(editing){
+    const night=editing.k==='n' && Number(v.slice(0,2))<5; // after midnight belongs to the next calendar day
+    setSlot(editing.date,editing.k,(night?addDays(editing.date,1):editing.date)+'T'+v.slice(0,5));
+  }
+  $('dlg').close();
+};
+$('dlgClear').onclick=()=>{ if(editing) setSlot(editing.date,editing.k,null); $('dlg').close(); };
+$('dlgCancel').onclick=()=>$('dlg').close();
+
+
+
+// ---------- day count restarts ----------
+let rsEditing=null;
+function renderRs(){
+  const ap=activeProfile(); if(!ap) return;
+  const rs=(ap.restarts||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
+  let h='<div class="item"><span>Counting from the first logged day</span><span class="val">starts at 1</span></div>';
+  for(const r of rs) h+='<button class="item" data-d="'+r.date+'"><span>From '+longDate(r.date)+'</span><span class="val">starts at '+r.start+'</span></button>';
+  $('rsList').innerHTML=h;
+}
+function openRs(date){
+  const ap=activeProfile(); const ex=date&&(ap.restarts||[]).find(r=>r.date===date);
+  rsEditing=date||null;
+  $('rDate').value=date||today(); $('rStart').value=ex?ex.start:1; $('rDel').hidden=!ex;
+  $('rdlg').showModal();
+}
+function saveRs(){
+  const ap=activeProfile(), date=$('rDate').value, start=parseInt($('rStart').value,10);
+  if(!date){ alert('Pick a date.'); return; }
+  if(!(start>=1&&start<=9999)){ alert('Enter a number from 1 to 9999.'); return; }
+  let rs=(ap.restarts||[]).filter(r=>r.date!==date&&r.date!==rsEditing);
+  rs.push({date,start}); rs.sort((a,b)=>a.date<b.date?-1:1);
+  ap.restarts=rs; saveProfiles(); $('rdlg').close(); render();
+}
+$('infoRow').onclick=()=>$('idlg').showModal();
+$('idClose').onclick=()=>$('idlg').close();
+$('v-today').addEventListener('click',e=>{ if(e.target.closest('#infoBtn')) $('idlg').showModal(); });
+$('rsAdd').onclick=()=>openRs(null);
+$('rsList').addEventListener('click',e=>{ const b=e.target.closest('button[data-d]'); if(b) openRs(b.dataset.d); });
+$('rSave').onclick=saveRs;
+$('rCancel').onclick=()=>$('rdlg').close();
+$('rDel').onclick=()=>{ const ap=activeProfile(); ap.restarts=(ap.restarts||[]).filter(r=>r.date!==rsEditing); saveProfiles(); $('rdlg').close(); render(); };
+
+// ---------- events ----------
+$('v-today').addEventListener('click',e=>{
+  const w=e.target.closest('.wk'); if(w){ openDay(w.dataset.date); return; }
+  const b=e.target.closest('.cell'); if(!b) return;
+  const {date,k}=b.dataset;
+  if((data[date]||{})[k]) openEdit(date,k); else logNow(k);
+});
+$('tbl').addEventListener('click',e=>{
+  const c=e.target.closest('td.c'); if(c) openEdit(c.dataset.date,c.dataset.k);
+});
+$('calPrev').onclick=()=>shiftMonth(-1);
+$('calNext').onclick=()=>shiftMonth(1);
+$('calToday').onclick=()=>{ calMonth=today().slice(0,7); renderCalendar(); };
+$('calGrid').addEventListener('click',e=>{ const b=e.target.closest('.day'); if(b) openDay(b.dataset.date); });
+$('ddClose').onclick=()=>$('ddlg').close();
+$('ddBody').addEventListener('click',e=>{ const b=e.target.closest('[data-k]'); if(!b) return; $('ddlg').close(); openEdit(b.dataset.date,b.dataset.k); });
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.tab===tab) return;
+  document.body.dataset.dir=TABS.indexOf(b.dataset.tab)>TABS.indexOf(tab)?'fwd':'back';
+  tab=b.dataset.tab; render(); window.scrollTo(0,0);
+  if(tab==='history') requestAnimationFrame(()=>{ const r=document.querySelector('#tbl tr.today'); if(r) r.scrollIntoView({block:'center'}); });
+});
+
+async function shareFile(file){
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:file.name}); return; }
+  }catch(e){ if(e.name==='AbortError') return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const slug=()=>{ const p=activeProfile(); return p? p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'user'; };
+$('exportBtn').onclick=()=>shareFile(new File([buildCSV()],'medicine-log-backup-'+slug()+'-'+today()+'.csv',{type:'text/csv'}));
+function exportPDF(){
+  const p=activeProfile(); if(!p) return;
+  const pdf=buildPDF(p.name);
+  const bytes=new Uint8Array(pdf.length); for(let i=0;i<pdf.length;i++) bytes[i]=pdf.charCodeAt(i)&255;
+  shareFile(new File([bytes],'medicine-log-'+slug()+'-'+today()+'.pdf',{type:'application/pdf'}));
+}
+$('pdfBtn').onclick=$('pdfBtn2').onclick=exportPDF;
+
+// profile screen
+$('switchBtn').onclick=()=>{ choosing=true; render(); window.scrollTo(0,0); };
+$('profCancel').onclick=()=>{ choosing=false; render(); };
+$('addProfBtn').onclick=()=>addProfile($('newProf').value);
+$('newProf').addEventListener('keydown',e=>{ if(e.key==='Enter') addProfile($('newProf').value); });
+$('v-profile').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  if(b.dataset.act==='pick') pickProfile(b.dataset.id); else openProf(b.dataset.id);
+});
+let editProf=null;
+async function openProf(id){ const p=profiles.find(x=>x.id===id); if(!p) return; if(p.lock && !(await confirmPin(p))) return; editProf=id; $('pName').value=p.name; $('pdlg').showModal(); }
+$('pSave').onclick=()=>{
+  const p=profiles.find(x=>x.id===editProf); if(!p) return;
+  const n=cleanName($('pName').value); if(!n) return;
+  if(profiles.some(x=>x.id!==p.id&&x.name.toLowerCase()===n.toLowerCase())){ alert('This name already exists.'); return; }
+  p.name=n; saveProfiles(); $('pdlg').close(); render();
+};
+$('pCancel').onclick=()=>$('pdlg').close();
+$('lockToggle').onchange=async()=>{
+  const p=activeProfile(); if(!p) return;
+  if($('lockToggle').checked){ const l=await setNewPin(); if(l){ p.lock=l; saveProfiles(); } }
+  else if(await confirmPin(p)){ delete p.lock; saveProfiles(); }
+  render();
+};
+$('changePin').onclick=async()=>{
+  const p=activeProfile(); if(!p||!p.lock) return;
+  if(!(await confirmPin(p))) return;
+  const l=await setNewPin(); if(l){ p.lock=l; saveProfiles(); alert('PIN changed.'); }
+};
+$('pDelete').onclick=()=>{
+  const p=profiles.find(x=>x.id===editProf); if(!p) return;
+  if(!confirm('Delete "'+p.name+'" and ALL logged data of this profile on this phone?')) return;
+  if(!confirm('Really delete? This cannot be undone.')) return;
+  removeProfile(p);
+  $('pdlg').close(); render();
+};
+$('file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rowsAll=parseCSV(await f.text());
+  const out=importRows(rowsAll);
+  e.target.value='';
+  if(!out){ alert('Could not read this file. It needs a header row with Date, Morning, Afternoon, Night.'); return; }
+  let n=0;
+  for(const date in out){ data[date]=Object.assign(data[date]||{},out[date]); n++; try{ await saveDay(date); }catch(err){ showErr('Could not save: '+err.message); } }
+  try{
+    const found=restartsFromRows(rowsAll), ap=activeProfile();
+    if(ap&&found.length){ const rs=ap.restarts||[]; for(const r of found) if(!rs.some(x=>x.date===r.date)) rs.push(r); rs.sort((x,y)=>x.date<y.date?-1:1); ap.restarts=rs; saveProfiles(); }
+  }catch(err){}
+  tab='history'; render();
+  alert('Imported '+n+' days.');
+};
+
+// ==THEME==
+const THEME_NOTES={system:'Follows your phone\'s light or dark setting.',light:'Always light.',dark:'Always dark.',evening:'Light by day, dark automatically from 6 pm to 6 am.'};
+function themeChoice(){ try{ return localStorage.getItem('theme')||'system'; }catch(e){ return 'system'; } }
+function applyTheme(){
+  const t=themeChoice(), h=new Date().getHours();
+  let dark = t==='dark' ? true : t==='light' ? false : t==='evening' ? (h>=18||h<6) : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark?'dark':'light';
+  document.querySelectorAll('meta[name=theme-color]').forEach((m,i)=>{ if(i) m.remove(); else { m.removeAttribute('media'); m.content = dark?'#0E131A':'#E8EBEF'; } });
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-checked', b.dataset.t===t));
+  const n=document.getElementById('themeNote'); if(n) n.textContent=THEME_NOTES[t];
+}
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{ try{ localStorage.setItem('theme',b.dataset.t); }catch(e){} applyTheme(); });
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme); }catch(e){}
+setInterval(applyTheme,60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyTheme(); });
+applyTheme();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ hiddenAt=Date.now(); return; }
+  const ap=activeProfile();
+  if(ap && ap.lock && !locking && hiddenAt && Date.now()-hiddenAt>60000) relock(ap); else render();
+});
+
+// If the app stays open past midnight, move Today to the new date.
+let shownDay=today();
+setInterval(()=>{ const t=today(); if(t!==shownDay){ shownDay=t; if(activeProfile() && !choosing && $('lock').hidden) render(); } },30000);
+
+// ---------- start ----------
+(async()=>{
+  loadProfiles(); const ap=activeProfile();
+  if(!ap){ render(); return; }
+  if(ap.lock && !(await unlockProfile(ap,false))){ render(); return; }
+  await activate(ap.id);
+})();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
