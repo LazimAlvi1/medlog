@@ -1,5 +1,5 @@
 // Network-first with cache fallback, so the app opens offline and picks up updates when online.
-const CACHE = 'medlog-v40';
+const CACHE = 'medlog-v48';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.svg'];
 
 self.addEventListener('install', e => {
